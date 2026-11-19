@@ -26,11 +26,6 @@ class ThreadSafePriorityQueue<E> {
 * Exceptions thrown by an operation are rethrown in the submitting thread as `CombiningException`.
 * Waiting is uninterruptible. Interrupts are deferred and the status is restored on return.
 
-
-# Status #
-* Early. Checked with [Lincheck](https://github.com/JetBrains/lincheck) (model checking and stress tests).
-* Requires Java 21.
-
 If you run into any correctness issues or have more stress tests to contribute. Feel free to open a PR
 
 ## Maven ##
