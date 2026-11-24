@@ -24,20 +24,19 @@ public class CacheLineBenchmark {
 
     //More or less the structure we're working on
     static final class Data {
-        static final int STRIDE = 16; // 16 longs = 128 bytes, should dodge intels adjacent-line prefetch, we could make this 8 though
-        static final int PAD = 12;    // we keep the first counter away from the array header, is this necessary though? could remove this later on
+        static final int STRIDE = 16;
         final long[] x;
         final int lines;
 
         Data(int lines) {
             this.lines = lines;
-            this.x = new long[PAD + lines * STRIDE];
+            this.x = new long[lines * STRIDE];
         }
 
         void add() {
-            long old = x[PAD];
+            long old = x[0];
             for (int i = 0; i < lines; i++) {
-                x[PAD + i * STRIDE] = old + 1;
+                x[i * STRIDE] = old + 1;
             }
         }
     }
