@@ -1,9 +1,14 @@
 # fose
 
-A flat combining primitive for Java. Flat combining allows threads to apply operations to a shared object on each other's behalf, when contention on a lock is detected.
+A flat combining primitive for Java. 
+
+**Why use this?**
+In short, flat combining allows threads to apply operations to a shared object on each other's behalf, when contention on a lock is detected. 
+This technique can help alleviate scheduling bottlenecks and reduce memory traffic encountered by locks.
+
 ***
 
-You can simply wrap a sequential object, then submit operations against it:
+To use it, you can simply wrap a sequential object and then submit operations against it:
 
 ```java
 class ThreadSafePriorityQueue<E> {
@@ -22,7 +27,7 @@ class ThreadSafePriorityQueue<E> {
 
 # Features #
 * `apply(fn)` and `accept(consumer)`, plus `BiFunction` / `BiConsumer` variants that take an argument.
-* Configurable max operations per combining pass.
+* Configurable max number of operations a thread can perform per combining pass.
 * Exceptions thrown by an operation are rethrown in the submitting thread as `CombiningException`.
 * Waiting is uninterruptible. Interrupts are deferred and the status is restored on return.
 
@@ -42,13 +47,10 @@ If you run into any correctness issues or have more stress tests to contribute. 
 The benchmarks are written with JMH and compare `Combiner` against a non-fair `ReentrantLock` guarding the same data. 
 Also, each operation is followed by a fixed amount of busy work outside the lock simulated using `Blackhole.consumeCpu()`.
 
-There are two workloads we benchmark against:
+There are two workloads fose is benchmarked against:
 * **Cache line:** each operation writes to 5 counters, each on its own cache line. This is the best case for combining, since a plain lock drags all five lines across cores on every handoff.
 * **Heap hold:** a 65,536-element binary min-heap (512 KB). Each operation pops the min and reinserts `min + random delta`. A larger working set, and operations that return a value.
 
-
-These numbers were gotten on a machine with an Intel i5 processor with 4 physical cores and 8 logical CPUs on a Windows OS.
-Note that these numbers may vary per machine.
 
 These results are mean latency per operation in nanoseconds (lower is better).
 
