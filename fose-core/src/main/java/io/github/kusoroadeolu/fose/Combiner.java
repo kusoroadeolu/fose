@@ -28,30 +28,28 @@ class CombinerPad1 extends CombinerStateField {
     long a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16;
 }
 
-class CombinerWaiterField<E> extends CombinerPad1 {
+class CombinerWaiterField extends CombinerPad1 {
     volatile Node tail;
 }
 
-class CombinerPad2<E> extends CombinerWaiterField<E> {
+class CombinerPad2 extends CombinerWaiterField {
     byte b0, b1, b2, b3;
     long a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16;
 }
 
-class CombinerFields<E> extends CombinerPad2<E> {
+class CombinerFields extends CombinerPad2 {
     Node head;
-
-    //metrics
     long combiningPasses;
     long passes;
-    long totalCombinedOps;
+    long totalCombinedOperations;
 }
 
-class CombinerPad3<E> extends CombinerFields<E> {
+class CombinerPad3 extends CombinerFields {
     byte b0, b1, b2, b3;
     long a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16;
 }
 
-class CombinerMiscFields<E> extends CombinerPad3<E> {
+class CombinerMiscFields<E> extends CombinerPad3 {
     final int spins;
     final int postSpins;
     final boolean exposeMetrics;
@@ -379,12 +377,9 @@ public final class Combiner<E> extends CombinerPad4<E> {
 
     private void notifyNextWaiter(Node node) {
         Object op = node.operation;
-        Thread w = (op != null && node.status == WAITING) ? node.waiter : null;
+        Thread w = (op != null) ? node.waiter : null;
         //volatile read to node.status ties the ordering
-        if (w != null) {
-            node.unsetWaitingStatus();
-            LockSupport.unpark(w);
-        }
+        LockSupport.unpark(w);
     }
 
     // walks the queue applying operations on the behalf of other
@@ -417,7 +412,7 @@ public final class Combiner<E> extends CombinerPad4<E> {
 
                 }
 
-                if (node.status == WAITING) { //check if parked, if so add to waiting array
+                if (node.waiter != null) { //check if parked, if so add to waiting array
                     //don't unset status here, not that there's an issue with doing it, just that we might be paying
                     //for an unneeded atomic rmw
                     if (waiters == null)
@@ -453,9 +448,9 @@ public final class Combiner<E> extends CombinerPad4<E> {
             if (waiters != null) {
                 for (int i = 0; i < waiting; ++i) {
                     Node w = waiters[i];
-                    if (w.status == WAITING) { //recheck , if still waiting, then notify
-                        w.unsetWaitingStatus();
-                        LockSupport.unpark(w.waiter);
+                    Thread waiter = w.waiter;
+                    if (waiter != null) { //recheck , if still waiting, then notify
+                        LockSupport.unpark(waiter);
                     }
                 }
             }
@@ -503,7 +498,7 @@ public final class Combiner<E> extends CombinerPad4<E> {
                 } else if (spinning && spins > 0) {
                     --spins;
                     Thread.onSpinWait();
-                } else if (node.status == 0) {
+                } else if (node.waiterPlain() == null) {
 
                     if (spins > 0 && !w.isVirtual() && !IS_UNIPROCESSOR) {
                         spinning = true;
@@ -513,14 +508,13 @@ public final class Combiner<E> extends CombinerPad4<E> {
                         //since we might get served soon
                     } else { //otherwise park
                         node.waiter = w;
-                        node.status = WAITING;
                         spinning = false;
                     }
 
                 } else {
                     LockSupport.park(this);
                     if (!wasInterrupted && Thread.interrupted()) wasInterrupted = true;
-                    node.clearStatus();                    // clear status & loop top to recheck prev.signal first
+                    node.clearWaiter();                    // clear status & loop top to recheck prev.signal first
                 }
 
             }
@@ -545,7 +539,6 @@ public final class Combiner<E> extends CombinerPad4<E> {
 
     private void cleanNode(Node node) {
         node.clearOp();
-        node.waiter = null;
         node.result = null;
         node.arg = null;
         node.next = null;
@@ -640,7 +633,7 @@ public final class Combiner<E> extends CombinerPad4<E> {
             ++this.passes;
             if (ops > 0) {
                 ++this.combiningPasses;
-                totalCombinedOps += ops;
+                totalCombinedOperations += ops;
             }
         }
     }
