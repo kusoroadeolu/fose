@@ -3,6 +3,7 @@ package io.github.kusoroadeolu.fose;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.locks.AbstractOwnableSynchronizer;
 import java.util.concurrent.locks.LockSupport;
@@ -169,7 +170,7 @@ public final class Combiner<E> extends CombinerPad4<E> {
      * a uniprocessor, the thread parks after a bounded number of
      * spins, otherwise it parks immediately after enqueuing.
      *
-     * Signalling parked threads uses a Dekker-like scheme similar to the one
+     * Signaling parked threads uses a Dekker-like scheme similar to the one
      * in AQS (AbstractQueuedSynchronizer). A thread about to park first
      * publishes a WAITING status. It then rechecks whether its request has
      * been applied or its node is first in the queue, and only then parks.
@@ -211,6 +212,12 @@ public final class Combiner<E> extends CombinerPad4<E> {
      * Max number of spins a previously parked waiter can exhaust before reparking
      * */
     static final int POST_SPINS = 1 << 3;
+
+    /**
+     * Initial size of the allocated waiter array
+     * */
+    static final int INITIAL_WAITER_ARRAY_SIZE = 4;
+
 
     //Public constructors
     /**
@@ -412,11 +419,12 @@ public final class Combiner<E> extends CombinerPad4<E> {
 
                 }
 
-                if (node.waiter != null) { //check if parked, if so add to waiting array
-                    //don't unset status here, not that there's an issue with doing it, just that we might be paying
-                    //for an unneeded atomic rmw
-                    if (waiters == null)
-                        waiters = new Node[(int) (m - ops)];
+                if (node.waiter != null) {
+                    if (waiters == null) {
+                        waiters = new Node[Math.min(INITIAL_WAITER_ARRAY_SIZE, m)];
+                    } else if (waiting == waiters.length) {
+                        waiters = Arrays.copyOf(waiters, Math.min(waiters.length << 1, m));
+                    }
                     waiters[waiting++] = node;
                 }
 
@@ -507,7 +515,7 @@ public final class Combiner<E> extends CombinerPad4<E> {
                         spins = postSpins; //spin briefly if spuriously woken up and we're at the head of the queue
                         //since we might get served soon
                     } else { //otherwise park
-                        node.waiter = w;
+                        node.waiter = w; //enable signal before rechecking
                         spinning = false;
                     }
 

@@ -23,7 +23,7 @@ public class InstrumentedCombiner<E>  {
     public CombinerMetrics metrics() {
         while (!combiner.tryAcquireOpaque()) Thread.onSpinWait();
         try {
-            return new CombinerMetrics(combiner.totalCombinedOperations, combiner.passes, combiner.combiningPasses, combiner.passes == 0 ? 0 : (double) combiner.totalCombinedOperations / combiner.passes);
+            return new CombinerMetrics(combiner.totalCombinedOperations, combiner.passes, combiner.combiningPasses, combiner.combiningPasses == 0 ? 0 : (double) combiner.totalCombinedOperations / combiner.combiningPasses);
         }finally {
             combiner.release();
         }

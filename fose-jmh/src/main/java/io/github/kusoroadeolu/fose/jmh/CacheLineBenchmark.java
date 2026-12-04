@@ -3,6 +3,7 @@ package io.github.kusoroadeolu.fose.jmh;
 import io.github.kusoroadeolu.fose.InstrumentedCombiner;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.infra.Blackhole;
+import org.openjdk.jmh.profile.JavaFlightRecorderProfiler;
 import org.openjdk.jmh.results.format.ResultFormatType;
 import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
@@ -18,7 +19,7 @@ import java.util.function.Consumer;
 @Fork(value = 3, jvmArgs = {Args.INITIAL_HEAP_SIZE, Args.MAX_HEAP_SIZE, Args.GC_TYPE})
 @Warmup(iterations = 5, time = 1)
 @Measurement(iterations = 5, time = 1)
-@BenchmarkMode(Mode.SampleTime)
+@BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 public class CacheLineBenchmark {
 
@@ -120,7 +121,7 @@ public class CacheLineBenchmark {
 
 
         Data baseData;
-        Lock lock;
+        ReentrantLock lock;
 
 
         @Setup(Level.Trial)
@@ -153,7 +154,7 @@ public class CacheLineBenchmark {
     public static void main(String[] args) throws Exception {
         int cores = Runtime.getRuntime().availableProcessors();
         for (int t : Args.THREAD_SWEEP) {
-            if (t > cores * 2) break;
+            if (t > cores) break;
             String resultFile = "jmh-threads-" + t + ".json";
             new Runner(
                     new OptionsBuilder()
@@ -161,7 +162,7 @@ public class CacheLineBenchmark {
                     .threads(t)
                     .resultFormat(ResultFormatType.JSON) //need this for my formatter, can remove later
                     .result(resultFile)
-                  //          .addProfiler(JavaFlightRecorderProfiler.class, "dir=C:\\jfr-fc")
+                            .addProfiler(JavaFlightRecorderProfiler.class, "dir=C:\\jfr-fc")
                     .build())
                     .run();
 

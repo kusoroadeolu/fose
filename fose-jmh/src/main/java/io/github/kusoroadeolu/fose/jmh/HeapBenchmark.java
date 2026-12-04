@@ -16,7 +16,7 @@ import java.util.function.Function;
 @Fork(value = 3, jvmArgs = {Args.INITIAL_HEAP_SIZE, Args.MAX_HEAP_SIZE, Args.GC_TYPE})
 @Warmup(iterations = 5, time = 1)
 @Measurement(iterations = 5, time = 1)
-@BenchmarkMode(Mode.SampleTime)
+@BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 public class HeapBenchmark {
 
@@ -176,7 +176,7 @@ public class HeapBenchmark {
     public static void main(String[] args) throws Exception {
         int cores = Runtime.getRuntime().availableProcessors();
         for (int t : Args.THREAD_SWEEP) {
-            if (t > cores * 2) break;
+            if (t > cores) break;
             String resultFile = "jmh-threads-" + t + ".json";
             new Runner(
                     new OptionsBuilder()
