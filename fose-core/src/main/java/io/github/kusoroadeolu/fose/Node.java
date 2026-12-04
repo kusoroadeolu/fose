@@ -33,12 +33,12 @@ class Node {
         return (Thread) WAITER.get(this);
     }
 
-    public Object opAcquire() {
-        return OP.getAcquire(this);
+    public Object operationAcquire() {
+        return OPERATION.getAcquire(this);
     }
 
-    public void clearOp() {
-        OP.set(this, null);
+    public void clearOperation() {
+        OPERATION.set(this, null);
     }
 
     public byte signalPlain() {
@@ -46,14 +46,14 @@ class Node {
     }
 
     static final VarHandle WAITER;
-    static final VarHandle OP;
+    static final VarHandle OPERATION;
     static final VarHandle SIGNAL;
 
     static {
         var lookup = MethodHandles.lookup();
         try {
             SIGNAL = lookup.findVarHandle(Node.class, "signal", byte.class);
-            OP = lookup.findVarHandle(Node.class, "operation", Object.class);
+            OPERATION = lookup.findVarHandle(Node.class, "operation", Object.class);
             WAITER = lookup.findVarHandle(Node.class, "waiter", Thread.class);
         }catch (NoSuchFieldException | IllegalAccessException e) {
             throw new RuntimeException(e);

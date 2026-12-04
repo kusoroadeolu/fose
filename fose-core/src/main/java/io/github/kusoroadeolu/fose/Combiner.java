@@ -409,7 +409,7 @@ public final class Combiner<E> extends CombinerPad4<E> {
         Object op;
 
         try {
-            while (ops < m && (op = node.opAcquire()) != null) {
+            while (ops < m && (op = node.operationAcquire()) != null) {
 
                 Node n = node.next; //made visible by acquire read of node.op
 
@@ -550,7 +550,7 @@ public final class Combiner<E> extends CombinerPad4<E> {
     }
 
     private void cleanNode(Node node) {
-        node.clearOp();
+        node.clearOperation();
         node.result = null;
         node.arg = null;
         node.next = null;
