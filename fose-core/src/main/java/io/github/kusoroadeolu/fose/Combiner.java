@@ -54,16 +54,18 @@ class CombinerMiscFields<E> extends CombinerPad3 {
     final int spins;
     final int postSpins;
     final boolean exposeMetrics;
+    final boolean fair;
     final int maxOperationsPerPass;
     final E item;
 
-    CombinerMiscFields(E item, int spins, int postSpins, boolean exposeMetrics, int maxOperationsPerPass) {
+    CombinerMiscFields(E item, int spins, int postSpins, boolean exposeMetrics, int maxOperationsPerPass, boolean fair) {
         this.item = item;
         this.spins = spins;
         this.postSpins = postSpins;
         this.exposeMetrics = exposeMetrics;
         if (maxOperationsPerPass < 1) throw new IllegalArgumentException("maxOperationsPerPass must be >= 1, got " + maxOperationsPerPass);
         this.maxOperationsPerPass = maxOperationsPerPass;
+        this.fair = fair;
     }
 }
 
@@ -71,9 +73,9 @@ class CombinerPad4<E> extends CombinerMiscFields<E> {
     byte b0, b1, b2, b3;
     long a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16;
 
-    CombinerPad4(E item, int spins, int postParkSpins, boolean exposeMetrics, int maxOperationsPerPass) {
+    CombinerPad4(E item, int spins, int postParkSpins, boolean exposeMetrics, int maxOperationsPerPass, boolean fair) {
 
-        super(item, spins, postParkSpins, exposeMetrics, maxOperationsPerPass);
+        super(item, spins, postParkSpins, exposeMetrics, maxOperationsPerPass, fair);
     }
 }
 
@@ -232,7 +234,7 @@ public final class Combiner<E> extends CombinerPad4<E> {
      * @throws NullPointerException if {@code item} is null
      */
     public Combiner(E item) {
-        this(item, DEFAULT_MAX_OPERATIONS_PER_PASS, false);
+        this(item, DEFAULT_MAX_OPERATIONS_PER_PASS, false, false);
     }
 
     /**
@@ -255,23 +257,24 @@ public final class Combiner<E> extends CombinerPad4<E> {
      * @param maxOperationsPerPass the maximum number of queued operations a
      *        combiner will apply for other threads in one pass; must be at
      *        least 1
+     * @param fair flag to determine if total fairness should be maintained across threads
      * @throws NullPointerException if {@code item} is null
      * @throws IllegalArgumentException if {@code maxOperationsPerPass} is less
      *         than 1
      */
-    public Combiner(E item, int maxOperationsPerPass) {
-        this(item, maxOperationsPerPass, false);
+    public Combiner(E item, int maxOperationsPerPass, boolean fair) {
+        this(item, maxOperationsPerPass, false, fair);
     }
 
     //For benchmarks
-    Combiner(E item, int maxOperationsPerPass, boolean exposeMetrics) {
-        this(item, maxOperationsPerPass, exposeMetrics, SPINS, POST_SPINS);
+    Combiner(E item, int maxOperationsPerPass, boolean exposeMetrics, boolean fair) {
+        this(item, maxOperationsPerPass, exposeMetrics, SPINS, POST_SPINS, fair);
     }
 
 
     // For tests
-    Combiner(E item, int maxOperationsPerPass, boolean exposeMetrics, int spins, int postParkSpins) {
-        super(Objects.requireNonNull(item), spins, postParkSpins, exposeMetrics, maxOperationsPerPass);
+    Combiner(E item, int maxOperationsPerPass, boolean exposeMetrics, int spins, int postParkSpins, boolean fair) {
+        super(Objects.requireNonNull(item), spins, postParkSpins, exposeMetrics, maxOperationsPerPass, fair);
         head = tail = new Node(IS_COMBINER);
     }
 
@@ -328,7 +331,7 @@ public final class Combiner<E> extends CombinerPad4<E> {
     //Internals & Helpers
     private <R> R submit(byte kind, Object op, Object arg) {
         Objects.requireNonNull(op);
-        if (tryAcquireOpaque()) return combine(kind, op, arg); //unordered test before cas
+        if (!fair && tryAcquireOpaque()) return combine(kind, op, arg); //unordered test before cas
         return enqueueAndAwait(kind, op, arg);
     }
 
@@ -476,11 +479,12 @@ public final class Combiner<E> extends CombinerPad4<E> {
             int spins = this.spins;
             boolean spinning = false;
             int signal = 0;
+            boolean fair = this.fair;
 
             for (;;) {
                 if (node != null && ((signal = node.signal) & 1) == 1) break; //we've been served if the lower bit of our signal is 1
 
-                if (canCombine || succ == null || (canCombine = (signal == IS_COMBINER))) {
+                if (canCombine || (!fair && succ == null) || (canCombine = (signal == IS_COMBINER))) {
                     if (tryAcquire()) { // strong test before cas to ensure ordering
                         if (canCombine) return combine(node);
                         else return combine(kind, op, arg);

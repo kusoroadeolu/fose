@@ -8,7 +8,7 @@ public class InstrumentedCombiner<E>  {
     private final Combiner<E> combiner;
 
     InstrumentedCombiner(E item, int maxOperationsPerPass, boolean exposeMetrics) {
-        combiner = new Combiner<>(item, maxOperationsPerPass, exposeMetrics);
+        combiner = new Combiner<>(item, maxOperationsPerPass, exposeMetrics, false);
     }
 
     public static <E>InstrumentedCombiner<E> create(E item, int maxOperationsPerPass) {
