@@ -43,7 +43,7 @@ If you run into any correctness issues or have more stress tests to contribute. 
 <dependency>
   <groupId>io.github.kusoroadeolu</groupId>
   <artifactId>fose-core</artifactId>
-  <version>0.2.1</version>
+  <version>0.2.2</version>
 </dependency>
 ```
 
