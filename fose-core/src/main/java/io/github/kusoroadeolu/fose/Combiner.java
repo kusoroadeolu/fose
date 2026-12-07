@@ -436,7 +436,7 @@ public final class Combiner<E> extends CombinerPad4<E> {
         }finally {
 
             if (node.signalPlain() != IS_COMBINER) node.signal = IS_COMBINER; //avoid a volatile write
-            //if the thread waiting on this node has been signalled before
+            //if the thread waiting on this node has been signaled before
             //however, still attempt to unpark the thread after releasing the lock
 
             head = node;

@@ -13,9 +13,9 @@ To use it, you can simply wrap a sequential object and then submit operations ag
 ```java
 class ThreadSafePriorityQueue<E> {
     private final Combiner<PriorityQueue<E>> combiner =
-            new Combiner<>(new PriorityQueue<>(), 
-                    10,   // 10 max operations per combining pass
-                    true  // allow fairness
+            new Combiner<>(
+                    new PriorityQueue<>(), //structure to make thread safe 
+                    10   // 10 max operations per combining pass
             );
             
 
