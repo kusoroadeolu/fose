@@ -184,7 +184,6 @@ public class HeapBenchmark {
                             .threads(t)
                             .resultFormat(ResultFormatType.JSON)
                             .result(resultFile)
-//                            .addProfiler(JavaFlightRecorderProfiler.class, "dir=C:\\jfr-fc")
                             .build())
                     .run();
         }

@@ -172,11 +172,11 @@ public final class Combiner<E> extends CombinerPad4<E> {
      *
      * Signaling parked threads uses a Dekker-like scheme similar to the one
      * in AQS (AbstractQueuedSynchronizer). A thread about to park first
-     * publishes a WAITING status. It then rechecks whether its request has
+     * publishes its reference. It then rechecks whether its request has
      * been applied or its node is first in the queue, and only then parks.
-     * After releasing the lock, the combiner atomically clears the status of
-     * the next waiter and unparks it if it was WAITING. The combiner does the
-     * same for any served waiter that was WAITING during its combining pass.
+     * After releasing the lock, the combiner atomically nulls out the reference
+     * of the next waiter and unparks it if its ref was present. The combiner does the
+     * same for any served waiter whose ref was present during its combining pass.
      *
      * The fields are spread across a chain of padded superclasses to avoid
      * false sharing between state, tail, head, and certain read-only fields.
@@ -214,9 +214,9 @@ public final class Combiner<E> extends CombinerPad4<E> {
     static final int POST_SPINS = 1 << 3;
 
     /**
-     * Initial size of the allocated waiter array
+     * Initial length of the allocated waiter array
      * */
-    static final int INITIAL_WAITER_ARRAY_SIZE = Math.min(Runtime.getRuntime().availableProcessors(), 4);
+    static final int INITIAL_WAITER_ARRAY_LENGTH = Math.min(Runtime.getRuntime().availableProcessors(), 4);
 
 
     //Public constructors
@@ -363,7 +363,7 @@ public final class Combiner<E> extends CombinerPad4<E> {
                 yield null;
             }
 
-            default -> throw new AssertionError(); //shouldn't happen
+            default -> throw new AssertionError(); //can't happen
         };
     }
 
@@ -416,15 +416,25 @@ public final class Combiner<E> extends CombinerPad4<E> {
                 } catch (Throwable t) {
                     node.result = t;
                     node.signal = ERR_OCCURRED; //make result visible to waiter
-
                 }
 
-                if (node.waiter != null) {
-                    if (waiters == null) {
-                        waiters = new Node[Math.min(INITIAL_WAITER_ARRAY_SIZE, m)];
-                    } else if (waiting == waiters.length) {
-                        waiters = Arrays.copyOf(waiters, Math.min(waiters.length << 1, m));
+                Thread w;
+                if ((w = node.waiter) != null) {
+                    try {
+                        if (waiters == null) {
+                            waiters = new Node[Math.min(INITIAL_WAITER_ARRAY_LENGTH, m)];
+                        } else if (waiting == waiters.length) {
+                            waiters = Arrays.copyOf(waiters, Math.min(waiters.length << 1, m));
+                        }
+                    } catch (OutOfMemoryError e) {
+                        node = n; //shift node to n to avoid double execs
+                        ops++;
+                        LockSupport.unpark(w);
+                        //rare scenario of oome so we have to unpark under lock
+                        //could do something smarter here, but this is fine
+                        break;
                     }
+
                     waiters[waiting++] = node;
                 }
 
@@ -488,10 +498,18 @@ public final class Combiner<E> extends CombinerPad4<E> {
 
                 if (succ == null) {
 
-                    succ = new Node(); //we don't write to this node once published,
-                    // instead we claim the previous node and instead write
-                    //and spin on it. This improves locality while spinning,
-                    // since only the combiner might ever invalidate our cache line
+                    try {
+                        succ = new Node(); //we don't write to this node once published,
+                        // instead we claim the previous node and instead write
+                        //and spin on it. This improves locality while spinning,
+                        // since only the combiner might ever invalidate our cache line
+                    }catch (OutOfMemoryError e) {
+                        for (;;) { //spin wait on oome
+                            if (tryAcquireOpaque())
+                                return combine(kind, op, arg);
+                        }
+                    }
+
 
                 } else if (node == null) {
                     node = swapTail(succ); // swap the node we created and claim the previous node we will write to and spin on
@@ -520,7 +538,7 @@ public final class Combiner<E> extends CombinerPad4<E> {
 
                 } else {
                     LockSupport.park(this);
-                    if (!wasInterrupted && Thread.interrupted()) wasInterrupted = true;
+                    if (Thread.interrupted()) wasInterrupted = true;
                     node.clearWaiter();                    // clear status & loop top to recheck prev.signal first
                 }
 

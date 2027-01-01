@@ -131,17 +131,17 @@ public class CacheLineBenchmark {
         }
     }
 
-//    @Benchmark
-//    public void baselineAdd(LockState sc) {
-//        sc.lock.lock();
-//        try {
-//            sc.baseData.add();
-//        } finally {
-//            sc.lock.unlock();
-//        }
-//
-//        Blackhole.consumeCPU(sc.work);
-//    }
+    @Benchmark
+    public void baselineAdd(LockState sc) {
+        sc.lock.lock();
+        try {
+            sc.baseData.add();
+        } finally {
+            sc.lock.unlock();
+        }
+
+        Blackhole.consumeCPU(sc.work);
+    }
 
 
     @Benchmark
@@ -162,7 +162,6 @@ public class CacheLineBenchmark {
                     .threads(t)
                     .resultFormat(ResultFormatType.JSON) //need this for my formatter, can remove later
                     .result(resultFile)
-                            .addProfiler(JavaFlightRecorderProfiler.class, "dir=C:\\jfr-fc")
                     .build())
                     .run();
 
